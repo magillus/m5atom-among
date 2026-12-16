@@ -1,46 +1,51 @@
-# M5Atom Among Us Picture Randomizer
+# M5Atom Party Arcade (1–4 Players BLE + IMU + Echo Base Audio)
 
-A PlatformIO firmware project for **M5AtomS3R** and **M5Atom Lite / Matrix** featuring **100 unique Among Us pictures** across **18 classic colors**, **20 postures**, **12 hats**, **6 space/ship backdrops**, and **4 visor styles**.
-
-Pressing the onboard button randomizes to the next picture using a hardware-TRNG-seeded Fisher-Yates shuffled deck (so every press is random without immediate repeats).
+A multi-game PlatformIO firmware suite for **M5AtomS3R** (128×128 IPS LCD + BMI270 IMU + optional Atomic Echo Base speaker) and **M5Atom Matrix / Lite** (5×5 SK6812 RGB LED matrix + MPU6886 IMU) with **1–4 player BLE multiplayer** and a **tilt-controlled game menu**.
 
 ## PlatformIO Environments
 
-| Environment | Target Board | Display / LEDs / Audio | Button |
-|---|---|---|---|
-| `m5atoms3r` | **M5AtomS3R** (ESP32-S3, 8MB Flash / 8MB OPI PSRAM) | 0.85" 128×128 IPS LCD (`M5Unified` + LP5562 backlight) | Screen button (`M5.BtnA` / GPIO 41) |
-| `m5atoms3r_echo` | **M5AtomS3R + Atomic Echo Base** (AI Chatbot mic/speaker base) | 128×128 IPS LCD + ES8311 I2S speaker (unique sound per picture + Impostor sting!) | Screen button (`M5.BtnA` / GPIO 41) |
-| `m5atom_lite` | **M5Atom Matrix / Lite** (ESP32-PICO-D4) | 5×5 SK6812 RGB LED Matrix on GPIO 27 (`Adafruit NeoPixel`) | Top button (GPIO 39) |
+| Environment | Target Board | Features |
+|---|---|---|
+| `m5atoms3r` | **M5AtomS3R** (ESP32-S3, 8MB Flash / 8MB PSRAM) | 128×128 IPS LCD, BMI270 IMU, 4-player BLE |
+| `m5atoms3r_echo` | **M5AtomS3R + Atomic Echo Base** (ES8311) | Same as `m5atoms3r` + synthesized 16-bit PCM audio (auto-detects Echo Base; safely silent if detached) |
+| `m5atom_lite` | **M5Atom Matrix / Lite** (ESP32-PICO-D4) | 5×5 RGB LED Matrix (GPIO 27), MPU6886 IMU (SDA 25 / SCL 21), 4-player BLE |
 
-> **Note on M5Atom Lite vs. M5Atom Matrix:** Both boards share the exact same `m5stack-atom` ESP32-PICO-D4 hardware, LED data pin (GPIO 27), and button pin (GPIO 39). By default `m5atom_lite` drives the **5×5 LED matrix** at safe enclosure brightness (`28/255`). If you are flashing a 1-LED M5Atom Lite without a 5×5 matrix, add `-DATOM_SINGLE_LED=1` under `[env:m5atom_lite]` in `platformio.ini`.
+## Controls & 1–4 Player BLE Pairing
 
-## Features
+- **Tilt Left / Right (in Menu):** Pick between the 4 games.
+- **Single Click:** Launch selected game / in-game action (Among Us roll, Air Hockey Power Smash, Maze Dash + Trap, Red/Green tap).
+- **Hold 1.5s–3.9s + Release:** Return to the Game Menu (syncs all paired players).
+- **Hold > 4 Seconds (all players together):** Enters **BLE Party Pairing**!
+  - All devices holding >4s discover each other (up to **4 players**), deterministically elect **P1 (Host)** (preferring M5AtomS3R), form a low-latency BLE star link, and flash **SYNCED!**.
+  - **P1 (Host)** tilts to pick the game (live-mirrored on all paired devices) and clicks to launch everyone simultaneously.
 
-- **100 Unique Curated Pictures** (`include/among_art.h`):
-  - **18 Colors:** Red, Blue, Green, Pink, Orange, Yellow, Black, White, Purple, Brown, Cyan, Lime, Maroon, Rose, Banana, Gray, Tan, Coral.
-  - **20 Postures:** Standing, Look Left, Walking R/L, Sprinting, Jumping, Sneaking, Sitting, Dead Body (with bone), Ghost, Venting, Impostor Tongue, Report!, Ejected, Zero-G Upside Down, Dancing, Waving, Sleeping (Zzz), Medbay Scan, Emergency Meeting Button.
-  - **12 Hats:** None, Crown, Leaf, Halo, Horns, Top Hat, Party Hat, Chef Hat, Flower, Beanie, Antenna, Egg.
-  - Dual art sets: hand-crafted **16×16 detailed pixel art** (rendered 6× on the 128×128 LCD with starry gradient backdrops and HUD) and matching **5×5 RGB LED pixel art** with tuned vivid LED colors.
-- **1-in-10 Impostor Chance:** Every press has an exact 10% chance to trigger a red **IMPOSTOR!** alert reveal on both LCD and 5×5 LED.
-- **Atomic Echo Base Audio (`m5atoms3r_echo`):** When snapped onto the M5Stack AI Chatbot **Atomic Echo Base** (ES8311 codec on I2C `38/39`, I2S `BCK=8, WS=6, DOUT=5, DIN=7`), synthesizes a unique 16-bit PCM signature sound for each of the 100 Among Us characters (tailored to posture, color, and hat) plus the iconic dark sci-fi **Impostor Reveal Sting**!
-- **Zero-Flicker LCD Rendering:** Offscreen 16-bit `M5Canvas` on M5AtomS3R with subtle idle star twinkle and zero-G floating bob.
-- **Serial Logging:** Outputs each randomized picture (`#idx/100`, color, posture, hat) at `115200` baud.
+## Included Games
 
-## Build & Upload
+1. **Random Among Us (`game 0`)** — 100 unique curated crewmates across 18 colors, 20 postures, 12 hats, 6 backdrops, **1-in-10 Impostor reveal** with red alert + iconic dark sci-fi Impostor sting, and 100 unique synthesized Echo Base character sounds. Syncs rolls across all paired devices.
+2. **Tilt Air Hockey / Ping-Pong (`game 1`)** — Tilt left/right to slide your paddle, single-click near impact for a **Power Smash**! Plays Solo vs AI or **2–4 players over BLE** where the puck physically flies off the top of your screen onto the next player's device (aim left/center/right in 3P/4P!).
+3. **Tilt Maze Runner (`game 2`)** — Race through a shared procedural 11×11 maze (full map + live opponents on AtomS3R; 5×5 scrolling camera on Atom Matrix). Tilt 4-way to run, click to **Dash** and drop a sabotage slow-trap for opponents!
+4. **Red Light / Green Light (`game 3`)** — Shake/tilt during **Green Light** to race to 100%; **FREEZE completely still** on **Red Light** or the IMU catches you with the Impostor sting!
+
+## Serial Test Commands (`115200` baud)
+
+Every device accepts newline-terminated commands over USB Serial for remote play & testing:
+
+```text
+status        # Print live state, BLE player count/ID, IMU status, and game telemetry
+pair          # Trigger >4s BLE multi-player pairing
+left / right  # Tilt menu left/right or tilt game control
+up / down     # Tilt forward/back (Maze Runner)
+tilt <x> <y>  # Override virtual IMU tilt (-1.0..1.0) for 1.5s
+shake [g]     # Inject virtual IMU shake magnitude (Red/Green Light)
+click         # Single button click
+menu          # Return to Game Menu
+game <0-3>    # Directly launch game 0..3 (Host/Solo)
+```
+
+## Build & Flash
 
 ```bash
-# Build both environments
-pio run
-
-# Upload to M5AtomS3R (standalone)
-pio run -e m5atoms3r -t upload
-
-# Upload to M5AtomS3R + Atomic Echo Base (with sound!)
+pio run -j 4
 pio run -e m5atoms3r_echo -t upload
-
-# Upload to M5Atom Lite / Matrix (5x5 LED)
 pio run -e m5atom_lite -t upload
-
-# Open serial monitor
-pio device monitor -b 115200
 ```

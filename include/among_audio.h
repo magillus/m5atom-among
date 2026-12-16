@@ -367,6 +367,161 @@ inline void playForPicture(uint8_t picIdx, bool isImpostor) {
   }
 }
 
+// ---------------------------------------------------------------------------
+// MENU, PAIRING & TILT AIR HOCKEY SFX
+// ---------------------------------------------------------------------------
+inline void playMenuTick(uint8_t idx) {
+  if (!audioReady) return;
+  int16_t* out = pcmBuf[activeSlot];
+  const size_t total = 2200;  // ~100ms crisp UI tick
+  const float f = 540.0f + idx * 140.0f;
+  for (size_t i = 0; i < total; ++i) {
+    float t = static_cast<float>(i) / SAMPLE_RATE;
+    float env = expf(-t * 36.0f);
+    out[i] = softClip(sinf(TWO_PI_F * f * t) * env * 0.7f);
+  }
+  playBuffer(total);
+}
+
+inline void playPairCharge(uint8_t step) {
+  if (!audioReady) return;
+  int16_t* out = pcmBuf[activeSlot];
+  const size_t total = 2600;  // ~118ms rising charge pulse
+  const float f = 320.0f + step * 95.0f;
+  for (size_t i = 0; i < total; ++i) {
+    float t = static_cast<float>(i) / SAMPLE_RATE;
+    float env = sinf(3.14159f * (static_cast<float>(i) / total));
+    out[i] = softClip((oscWave(f * t, 1) * 0.65f + sinf(TWO_PI_F * f * 2.0f * t) * 0.25f) * env * 0.7f);
+  }
+  playBuffer(total);
+}
+
+inline void playSyncSuccess(uint8_t playerCount) {
+  if (!audioReady) return;
+  int16_t* out = pcmBuf[activeSlot];
+  const size_t total = 14000;  // ~0.63s joyful arpeggio
+  static const float notes[4] = {523.3f, 659.3f, 784.0f, 1046.5f};
+  uint8_t count = min<uint8_t>(4, max<uint8_t>(2, playerCount));
+  float stepDur = 0.11f;
+  for (size_t i = 0; i < total; ++i) {
+    float t = static_cast<float>(i) / SAMPLE_RATE;
+    int n = min<int>(count - 1, static_cast<int>(t / stepDur));
+    float nt = t - n * stepDur;
+    float env = expf(-nt * (n == count - 1 ? 5.0f : 12.0f));
+    float f = notes[n];
+    out[i] = softClip((sinf(TWO_PI_F * f * t) * 0.7f + oscWave(f * 2.0f * t, 1) * 0.25f) * env * 0.85f);
+  }
+  playBuffer(total);
+}
+
+inline void playPaddleHit(bool isSmash) {
+  if (!audioReady) return;
+  int16_t* out = pcmBuf[activeSlot];
+  const size_t total = isSmash ? 6800 : 2800;
+  float phase = 0.0f;
+  for (size_t i = 0; i < total; ++i) {
+    float t = static_cast<float>(i) / SAMPLE_RATE;
+    if (isSmash) {
+      float f = 920.0f * expf(-t * 9.0f) + 210.0f;
+      phase += f / SAMPLE_RATE;
+      float env = expf(-t * 10.0f);
+      out[i] = softClip((oscWave(phase, 2) * 0.7f + sinf(phase * 2.0f * TWO_PI_F) * 0.35f) * env * 0.95f);
+    } else {
+      float f = 680.0f * expf(-t * 18.0f) + 260.0f;
+      phase += f / SAMPLE_RATE;
+      float env = expf(-t * 24.0f);
+      out[i] = softClip(sinf(phase * TWO_PI_F) * env * 0.85f);
+    }
+  }
+  playBuffer(total);
+}
+
+inline void playWallBounce() {
+  if (!audioReady) return;
+  int16_t* out = pcmBuf[activeSlot];
+  const size_t total = 1500;
+  for (size_t i = 0; i < total; ++i) {
+    float t = static_cast<float>(i) / SAMPLE_RATE;
+    out[i] = softClip(sinf(TWO_PI_F * 410.0f * t) * expf(-t * 42.0f) * 0.55f);
+  }
+  playBuffer(total);
+}
+
+inline void playBallPass() {
+  if (!audioReady) return;
+  int16_t* out = pcmBuf[activeSlot];
+  const size_t total = 4200;
+  float phase = 0.0f;
+  for (size_t i = 0; i < total; ++i) {
+    float t = static_cast<float>(i) / SAMPLE_RATE;
+    float u = static_cast<float>(i) / total;
+    float f = 420.0f + 780.0f * u;
+    phase += f / SAMPLE_RATE;
+    float env = sinf(3.14159f * u);
+    out[i] = softClip(sinf(phase * TWO_PI_F) * env * 0.6f);
+  }
+  playBuffer(total);
+}
+
+inline void playMissLife() {
+  if (!audioReady) return;
+  int16_t* out = pcmBuf[activeSlot];
+  const size_t total = 9500;
+  uint32_t rng = 0xDEADBEEFu;
+  float phase = 0.0f;
+  for (size_t i = 0; i < total; ++i) {
+    float t = static_cast<float>(i) / SAMPLE_RATE;
+    float f = 220.0f * expf(-t * 4.5f) + 65.0f;
+    phase += f / SAMPLE_RATE;
+    float env = expf(-t * 6.5f);
+    out[i] = softClip((oscWave(phase, 3) * 0.65f + whiteNoise(rng) * 0.35f) * env * 0.95f);
+  }
+  playBuffer(total);
+}
+
+inline void playMatchEnd(bool won) {
+  if (!audioReady) return;
+  int16_t* out = pcmBuf[activeSlot];
+  const size_t total = 17500;
+  const float notesWin[4]  = {523.3f, 659.3f, 784.0f, 1046.5f};
+  const float notesLose[4] = {392.0f, 369.9f, 329.6f, 261.6f};
+  const float* seq = won ? notesWin : notesLose;
+  for (size_t i = 0; i < total; ++i) {
+    float t = static_cast<float>(i) / SAMPLE_RATE;
+    int n = min(3, static_cast<int>(t / 0.16f));
+    float nt = t - n * 0.16f;
+    float f = seq[n];
+    float env = expf(-nt * (n == 3 ? 3.5f : 9.0f));
+    out[i] = softClip((oscWave(f * t, 1) * 0.7f + sinf(TWO_PI_F * f * 2.0f * t) * 0.25f) * env * 0.9f);
+  }
+  playBuffer(total);
+}
+
+inline void playMazeStep() {
+  if (!audioReady) return;
+  int16_t* out = pcmBuf[activeSlot];
+  const size_t total = 950;
+  for (size_t i = 0; i < total; ++i) {
+    float t = static_cast<float>(i) / SAMPLE_RATE;
+    out[i] = softClip(sinf(TWO_PI_F * 580.0f * t) * expf(-t * 62.0f) * 0.4f);
+  }
+  playBuffer(total);
+}
+
+inline void playLightCue(uint8_t lightPhase) {
+  if (!audioReady) return;
+  int16_t* out = pcmBuf[activeSlot];
+  const size_t total = (lightPhase == 2) ? 6200 : 3800;
+  const float f = (lightPhase == 0) ? 740.0f : (lightPhase == 1 ? 520.0f : 230.0f);
+  for (size_t i = 0; i < total; ++i) {
+    float t = static_cast<float>(i) / SAMPLE_RATE;
+    float env = expf(-t * (lightPhase == 2 ? 7.5f : 14.0f));
+    uint8_t w = (lightPhase == 2) ? 2 : 0;
+    out[i] = softClip(oscWave(f * t, w) * env * 0.8f);
+  }
+  playBuffer(total);
+}
+
 }  // namespace AmongAudio
 
 #endif  // TARGET_M5ATOMS3R && ENABLE_ECHO_BASE
